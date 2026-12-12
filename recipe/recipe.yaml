@@ -26,7 +26,10 @@ build:
   # microarch_level 4 not supported yet.
   # c.f. https://github.com/conda-forge/microarch-level-feedstock/issues/5
   number: ${{ build + 100 * (microarch_level | default("1") | int) if unix and x86_64 else build }}
-  skip: win
+  skip:
+    - win
+    # dev only: one Python per platform
+    - not match(python, "3.13.*")
 
 requirements:
   build:
