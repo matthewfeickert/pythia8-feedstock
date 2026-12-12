@@ -17,9 +17,6 @@ source:
     - patches/0001-Include-ratio-for-std-milli.patch
     # Not yet fixed upstream (checked against the public master after 8.318)
     - patches/0002-Build-the-EvtGen-interface-against-EvtGen-3.patch
-    # Not yet fixed upstream (checked against the public master after 8.318)
-    # c.f. https://github.com/conda-forge/pythia8-feedstock/issues/80
-    - patches/0003-Remove-a-replaced-LHAup-object-from-the-sub-objects.patch
 
 build:
   # Prioritize builds with a higher microarch level.
