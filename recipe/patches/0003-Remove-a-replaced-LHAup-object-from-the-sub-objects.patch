@@ -1,0 +1,49 @@
+From: Matthew Feickert <matthew.feickert@cern.ch>
+Subject: [PATCH] Remove a replaced LHAup object from the sub-objects
+
+Since 8.318 LHAup is a PhysicsBase, and BeamSetup::onInitInfoPtr()
+registers the Les Houches object as a sub-object, which stores a raw
+pointer to it. This happens whenever Pythia::pushInfo() runs, i.e. with
+a UserHooks object or with Vincia (PartonShowers:model = 2).
+
+A second Pythia::init() with Beams:frameType = 4 creates a new LHAupLHEF
+and the old one is deleted, but its pointer stays registered, so
+PhysicsBase::beginEvent() and endEvent() call through a dangling pointer
+on the next event (use-after-free, usually a segmentation fault). The
+same happens when a new object is passed in with setLHAupPtr().
+
+Remove the old object from the sub-objects in the two places where it
+is replaced.
+
+---
+diff --git a/include/Pythia8/BeamSetup.h b/include/Pythia8/BeamSetup.h
+index 3d6449f..58138f9 100644
+--- a/include/Pythia8/BeamSetup.h
++++ b/include/Pythia8/BeamSetup.h
+@@ -56,8 +56,10 @@ public:
+     return true;}
+ 
+   // Possibility to pass in pointer to external LHA-interfaced generator.
+-  bool setLHAupPtr( LHAupPtr lhaUpPtrIn) {lhaUpPtr = lhaUpPtrIn;
+-    useNewLHA = false; return true;}
++  bool setLHAupPtr( LHAupPtr lhaUpPtrIn) {
++    // The object being replaced can be registered as a sub-object.
++    if (lhaUpPtr) subObjects.erase(lhaUpPtr.get());
++    lhaUpPtr = lhaUpPtrIn; useNewLHA = false; return true;}
+ 
+   // For a given particle id, get a particle that represents its properties,
+   // i.e. a particle with the same PDF shape and parameters.
+diff --git a/src/BeamSetup.cc b/src/BeamSetup.cc
+index a852073..6415fa1 100644
+--- a/src/BeamSetup.cc
++++ b/src/BeamSetup.cc
+@@ -395,6 +395,9 @@ bool BeamSetup::initFrame() {
+         // Header is optional, so use nullptr to indicate no value.
+         const char* cstring2 = (lhefHeader == "void")
+           ? nullptr : lhefHeader.c_str();
++        // The reader being replaced can be registered as a sub-object (see
++        // onInitInfoPtr). Remove it, as it is deleted when replaced.
++        if (lhaUpPtr) subObjects.erase(lhaUpPtr.get());
+         lhaUpPtr = make_shared<LHAupLHEF>(infoPtr, cstring1, cstring2,
+           readHeaders, setScales);
+         useNewLHA = true;

@@ -103,6 +103,14 @@ fi
 "$CXX" main101.cc -o main101 $(pythia8-config --cxxflags --ldflags)
 ./main101 &> main101_output.txt || { cat main101_output.txt; exit 1; }
 
+echo -e "\n# Test initialising twice with Les Houches input and a UserHooks object"
+# Regression test for the use-after-free in Pythia 8.318 described in
+# https://github.com/conda-forge/pythia8-feedstock/issues/80
+# MALLOC_PERTURB_ (glibc) and MallocScribble (macOS) overwrite freed memory,
+# so that the use of a deleted object fails instead of passing by chance.
+"$CXX" ../test_lhef_reinit.cc -o test_lhef_reinit $(pythia8-config --cxxflags --ldflags)
+MALLOC_PERTURB_=165 MallocScribble=1 ./test_lhef_reinit &> test_lhef_reinit_output.txt || { cat test_lhef_reinit_output.txt; exit 1; }
+
 # Exit early under emulation
 if [[ "${build_platform}" != "${target_platform}" ]]; then
     echo -e "\n# Target platform ${target_platform} requires emulation on"\
